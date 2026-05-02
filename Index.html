@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Financeiro</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #f0f4f8;
+    color: #1e293b;
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  .header {
+    background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+    border-bottom: 1px solid #e2e8f0;
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 1px 8px rgba(0,0,0,0.06);
+  }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .logo-icon {
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+  .header-title { font-size: 18px; font-weight: 700; color: #0f172a; }
+  .header-sub { font-size: 13px; color: #64748b; margin-top: 2px; }
+  .year-filters { display: flex; gap: 8px; align-items: center; }
+  .year-btn {
+    padding: 6px 14px;
+    border-radius: 20px;
+    border: 1px solid #cbd5e1;
+    background: transparent;
+    color: #64748b;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    transition: all 0.2s;
+  }
+  .year-btn:hover { border-color: #6366f1; color: #6366f1; background: #eef2ff; }
+  .year-btn.active {
+    background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    border-color: transparent;
+    color: white;
+    box-shadow: 0 2px 8px rgba(99,102,241,0.35);
+  }
+
+  /* MAIN */
+  .main { padding: 28px 32px; max-width: 1400px; margin: 0 auto; }
+
+  /* KPI CARDS */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .kpi-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s, box-shadow 0.2s;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+  }
+  .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.1); }
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+  .kpi-card.receita::before { background: linear-gradient(90deg, #10b981, #34d399); }
+  .kpi-card.despesa::before { background: linear-gradient(90deg, #ef4444, #f87171); }
+  .kpi-card.saldo::before   { background: linear-gradient(90deg, #6366f1, #8b5cf6); }
+  .kpi-card.melhor::before  { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+  .kpi-icon {
+    width: 42px; height: 42px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+    margin-bottom: 14px;
+  }
+  .kpi-card.receita .kpi-icon { background: rgba(16,185,129,0.1); }
+  .kpi-card.despesa .kpi-icon { background: rgba(239,68,68,0.1); }
+  .kpi-card.saldo   .kpi-icon { background: rgba(99,102,241,0.1); }
+  .kpi-card.melhor  .kpi-icon { background: rgba(245,158,11,0.1); }
+  .kpi-label { font-size: 11px; color: #94a3b8; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+  .kpi-value { font-size: 26px; font-weight: 800; margin: 6px 0 6px; line-height: 1; }
+  .kpi-card.receita .kpi-value { color: #059669; }
+  .kpi-card.despesa .kpi-value { color: #dc2626; }
+  .kpi-card.saldo   .kpi-value { color: #4f46e5; }
+  .kpi-card.melhor  .kpi-value { color: #d97706; font-size: 18px; }
+  .kpi-sub { font-size: 12px; color: #94a3b8; }
+  .kpi-badge {
+    display: inline-flex; align-items: center; gap: 3px;
+    font-size: 11px; font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 20px;
+  }
+  .badge-pos { background: rgba(16,185,129,0.12); color: #059669; }
+  .badge-neg { background: rgba(239,68,68,0.12); color: #dc2626; }
+
+  /* CHARTS GRID */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .chart-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 24px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+  }
+  .chart-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  .chart-title { font-size: 15px; font-weight: 700; color: #0f172a; }
+  .chart-sub { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+  .legend { display: flex; gap: 16px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #64748b; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 3px; }
+  .chart-wrap { position: relative; }
+  .chart-wrap canvas { max-height: 280px; }
+
+  /* TABLE */
+  .table-scroll { overflow-x: auto; max-height: 320px; overflow-y: auto; }
+  .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .data-table th {
+    background: #f8fafc;
+    color: #64748b;
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 10px 14px;
+    text-align: right;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    border-bottom: 2px solid #e2e8f0;
+  }
+  .data-table th:first-child { text-align: left; }
+  .data-table td {
+    padding: 9px 14px;
+    border-top: 1px solid #f1f5f9;
+    text-align: right;
+    color: #475569;
+  }
+  .data-table td:first-child { text-align: left; color: #64748b; font-weight: 500; }
+  .data-table tr:hover td { background: #f8fafc; }
+  .td-receita { color: #059669 !important; font-weight: 600; }
+  .td-despesa { color: #dc2626 !important; font-weight: 600; }
+  .td-pos { color: #059669 !important; font-weight: 700; }
+  .td-neg { color: #dc2626 !important; font-weight: 700; }
+
+  /* FOOTER */
+  .footer {
+    text-align: center;
+    padding: 20px;
+    color: #94a3b8;
+    font-size: 12px;
+    border-top: 1px solid #e2e8f0;
+    margin-top: 8px;
+  }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: #f1f5f9; }
+  ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="logo-icon">📊</div>
+    <div>
+      <div class="header-title">Dashboard Financeiro</div>
+      <div class="header-sub">Receitas &amp; Despesas · 2021–2026</div>
+    </div>
+  </div>
+  <div class="year-filters" id="yearFilters"></div>
+</div>
+
+<div class="main">
+  <!-- KPIs -->
+  <div class="kpi-grid">
+    <div class="kpi-card receita">
+      <div class="kpi-icon">💰</div>
+      <div class="kpi-label">Receita Total</div>
+      <div class="kpi-value" id="kpi-receita">—</div>
+      <div class="kpi-sub" id="kpi-receita-sub"></div>
+    </div>
+    <div class="kpi-card despesa">
+      <div class="kpi-icon">💸</div>
+      <div class="kpi-label">Despesa Total</div>
+      <div class="kpi-value" id="kpi-despesa">—</div>
+      <div class="kpi-sub" id="kpi-despesa-sub"></div>
+    </div>
+    <div class="kpi-card saldo">
+      <div class="kpi-icon">⚖️</div>
+      <div class="kpi-label">Saldo Líquido</div>
+      <div class="kpi-value" id="kpi-saldo">—</div>
+      <div class="kpi-sub" id="kpi-saldo-sub"></div>
+    </div>
+    <div class="kpi-card melhor">
+      <div class="kpi-icon">🏆</div>
+      <div class="kpi-label">Melhor Mês (Receita)</div>
+      <div class="kpi-value" id="kpi-melhor">—</div>
+      <div class="kpi-sub" id="kpi-melhor-sub"></div>
+    </div>
+  </div>
+
+  <!-- Charts Row 1 -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Receitas vs Despesas Mensais</div>
+          <div class="chart-sub" id="chart1-sub">Comparativo mensal do período selecionado</div>
+        </div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#10b981"></div>Receita</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#ef4444"></div>Despesa</div>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="chartBarMensal"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Resumo Anual</div>
+          <div class="chart-sub">Total por ano</div>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="chartAnual"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Charts Row 2 -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Saldo Mensal (Receita − Despesa)</div>
+          <div class="chart-sub">Resultado líquido por mês</div>
+        </div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#6366f1"></div>Saldo</div>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="chartSaldo"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Distribuição Mensal Média</div>
+          <div class="chart-sub">Média de receita por mês do ano</div>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="chartRadar"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="chart-card" style="margin-bottom:24px">
+    <div class="chart-header">
+      <div>
+        <div class="chart-title">Tabela de Dados</div>
+        <div class="chart-sub" id="table-sub">Detalhamento mensal</div>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Mês</th>
+            <th>Receita (R$)</th>
+            <th>Despesa (R$)</th>
+            <th>Saldo (R$)</th>
+            <th>Margem %</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="footer">Dashboard Financeiro · Dados: 2021–2026 · Atualizado em 2026</div>
+
+<script>
+const rawData = [
+  {ano:2021,mes:"JAN",r:20500,d:23994.93},{ano:2021,mes:"FEV",r:31211.50,d:21001.67},
+  {ano:2021,mes:"MAR",r:34850,d:22706.02},{ano:2021,mes:"ABR",r:32600,d:28150.71},
+  {ano:2021,mes:"MAI",r:29675,d:20805.98},{ano:2021,mes:"JUN",r:47225,d:47342.06},
+  {ano:2021,mes:"JUL",r:43900,d:18343.92},{ano:2021,mes:"AGO",r:36500,d:34359.80},
+  {ano:2021,mes:"SET",r:46050,d:36751.40},{ano:2021,mes:"OUT",r:23450,d:31879.62},
+  {ano:2021,mes:"NOV",r:36800,d:28012.00},{ano:2021,mes:"DEZ",r:52869.46,d:42784.48},
+  {ano:2022,mes:"JAN",r:17250,d:26745.25},{ano:2022,mes:"FEV",r:19400,d:17769.82},
+  {ano:2022,mes:"MAR",r:24557.47,d:32815.24},{ano:2022,mes:"ABR",r:26400,d:21312.79},
+  {ano:2022,mes:"MAI",r:46150,d:19431.48},{ano:2022,mes:"JUN",r:30035,d:24826.20},
+  {ano:2022,mes:"JUL",r:19250,d:24130.36},{ano:2022,mes:"AGO",r:45740,d:29206.45},
+  {ano:2022,mes:"SET",r:21265,d:33997.76},{ano:2022,mes:"OUT",r:52000,d:27093.14},
+  {ano:2022,mes:"NOV",r:26750,d:29649.77},{ano:2022,mes:"DEZ",r:75265,d:41196.24},
+  {ano:2023,mes:"JAN",r:15450,d:22919.19},{ano:2023,mes:"FEV",r:10500,d:23683.74},
+  {ano:2023,mes:"MAR",r:23650,d:22351.13},{ano:2023,mes:"ABR",r:32476.58,d:31464.34},
+  {ano:2023,mes:"MAI",r:42698.48,d:44229.15},{ano:2023,mes:"JUN",r:37314.93,d:32674.54},
+  {ano:2023,mes:"JUL",r:39450,d:24975.38},{ano:2023,mes:"AGO",r:42002.93,d:22523.73},
+  {ano:2023,mes:"SET",r:46645,d:27255.31},{ano:2023,mes:"OUT",r:36988.72,d:28616.43},
+  {ano:2023,mes:"NOV",r:11500,d:22859.83},{ano:2023,mes:"DEZ",r:88051.73,d:28143.84},
+  {ano:2024,mes:"JAN",r:30291.15,d:21654.46},{ano:2024,mes:"FEV",r:41569.04,d:20165.72},
+  {ano:2024,mes:"MAR",r:47374.20,d:19839.30},{ano:2024,mes:"ABR",r:38088,d:23852.52},
+  {ano:2024,mes:"MAI",r:42913.72,d:22392.64},{ano:2024,mes:"JUN",r:15730.65,d:30273.86},
+  {ano:2024,mes:"JUL",r:31900,d:25396.98},{ano:2024,mes:"AGO",r:56150,d:22667.89},
+  {ano:2024,mes:"SET",r:33400,d:25181.76},{ano:2024,mes:"OUT",r:31233,d:28947.05},
+  {ano:2024,mes:"NOV",r:36100,d:39288.95},{ano:2024,mes:"DEZ",r:82782.20,d:41205.81},
+  {ano:2025,mes:"JAN",r:20725,d:26207.06},{ano:2025,mes:"FEV",r:24688.19,d:29626.03},
+  {ano:2025,mes:"MAR",r:28574.74,d:29250.01},{ano:2025,mes:"ABR",r:44881,d:25704.70},
+  {ano:2025,mes:"MAI",r:42462.99,d:29564.28},{ano:2025,mes:"JUN",r:20100,d:27154.54},
+  {ano:2025,mes:"JUL",r:58000,d:28613.55},{ano:2025,mes:"AGO",r:46566.44,d:23166.52},
+  {ano:2025,mes:"SET",r:39939.57,d:31081.82},{ano:2025,mes:"OUT",r:53332.40,d:30268.16},
+  {ano:2025,mes:"NOV",r:36550,d:35097.98},{ano:2025,mes:"DEZ",r:173131.81,d:35802.23},
+  {ano:2026,mes:"JAN",r:34459.94,d:31243.99},{ano:2026,mes:"FEV",r:25470.91,d:31463.02},
+  {ano:2026,mes:"MAR",r:136278.57,d:28431.77}
+];
+
+const YEARS = [...new Set(rawData.map(d=>d.ano))];
+const MESES = ["JAN","FEV","MAR","ABR","MAI","JUN","JUL","AGO","SET","OUT","NOV","DEZ"];
+let selectedYear = "TODOS";
+
+function fmt(v) {
+  return new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2}).format(v);
+}
+function fmtK(v) {
+  if(Math.abs(v)>=1000000) return 'R$ '+(v/1000000).toFixed(1)+'M';
+  if(Math.abs(v)>=1000) return 'R$ '+(v/1000).toFixed(0)+'K';
+  return fmt(v);
+}
+function fmtPct(v){ return (v>=0?'+':'')+v.toFixed(1)+'%'; }
+
+function getFiltered() {
+  if(selectedYear==="TODOS") return rawData;
+  return rawData.filter(d=>d.ano===+selectedYear);
+}
+
+function updateKPIs(data) {
+  const totalR = data.reduce((s,d)=>s+d.r,0);
+  const totalD = data.reduce((s,d)=>s+d.d,0);
+  const saldo = totalR - totalD;
+  const melhor = data.reduce((best,d)=>d.r>best.r?d:best,data[0]);
+  const n = data.length;
+
+  document.getElementById('kpi-receita').textContent = fmtK(totalR);
+  document.getElementById('kpi-receita-sub').textContent = 'Média mensal: '+fmtK(totalR/n);
+  document.getElementById('kpi-despesa').textContent = fmtK(totalD);
+  document.getElementById('kpi-despesa-sub').textContent = 'Média mensal: '+fmtK(totalD/n);
+
+  const saldoEl = document.getElementById('kpi-saldo');
+  saldoEl.textContent = fmtK(saldo);
+  saldoEl.style.color = saldo>=0 ? '#4f46e5' : '#dc2626';
+  const margem = (saldo/totalR*100);
+  document.getElementById('kpi-saldo-sub').innerHTML =
+    '<span class="kpi-badge '+(saldo>=0?'badge-pos':'badge-neg')+'">'+fmtPct(margem)+' margem</span>';
+
+  document.getElementById('kpi-melhor').textContent = melhor.mes+'/'+melhor.ano;
+  document.getElementById('kpi-melhor-sub').textContent = fmtK(melhor.r);
+}
+
+let chartBar, chartAnual, chartSaldo, chartRadar;
+
+Chart.defaults.color = '#64748b';
+Chart.defaults.borderColor = '#e2e8f0';
+Chart.defaults.font.family = "'Segoe UI', system-ui, sans-serif";
+
+function createOrUpdate(ref, id, config) {
+  if(ref) { ref.destroy(); }
+  return new Chart(document.getElementById(id).getContext('2d'), config);
+}
+
+function drawBarMensal(data) {
+  const labels = data.map(d=> selectedYear==="TODOS" ? d.mes+'/'+String(d.ano).slice(2) : d.mes);
+  chartBar = createOrUpdate(chartBar, 'chartBarMensal', {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label:'Receita', data:data.map(d=>d.r), backgroundColor:'rgba(16,185,129,0.75)', borderRadius:4 },
+        { label:'Despesa', data:data.map(d=>d.d), backgroundColor:'rgba(239,68,68,0.65)', borderRadius:4 }
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:true,
+      plugins: {
+        legend:{ display:false },
+        tooltip:{ callbacks:{ label:function(ctx){ return ' '+ctx.dataset.label+': '+fmt(ctx.parsed.y); } } }
+      },
+      scales: {
+        x:{ grid:{color:'#f1f5f9'}, ticks:{font:{size:11}, maxRotation:45} },
+        y:{ grid:{color:'#f1f5f9'}, ticks:{callback:function(v){ return 'R$'+Math.round(v/1000)+'K'; }, font:{size:11}} }
+      }
+    }
+  });
+}
+
+function drawAnual() {
+  const anual = YEARS.map(function(ano) {
+    const yd = rawData.filter(function(d){ return d.ano===ano; });
+    return { ano:ano, r:yd.reduce(function(s,d){ return s+d.r; },0), d:yd.reduce(function(s,d){ return s+d.d; },0) };
+  });
+  chartAnual = createOrUpdate(chartAnual, 'chartAnual', {
+    type:'bar',
+    data:{
+      labels: anual.map(function(a){ return String(a.ano); }),
+      datasets:[
+        { label:'Receita', data:anual.map(function(a){ return a.r; }), backgroundColor:'rgba(16,185,129,0.8)', borderRadius:6 },
+        { label:'Despesa', data:anual.map(function(a){ return a.d; }), backgroundColor:'rgba(239,68,68,0.7)', borderRadius:6 },
+        { label:'Saldo', data:anual.map(function(a){ return a.r-a.d; }),
+          type:'line', borderColor:'#6366f1', backgroundColor:'rgba(99,102,241,0.08)',
+          borderWidth:2, pointBackgroundColor:'#6366f1', pointRadius:4, tension:0.3, fill:false }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:true,
+      plugins:{
+        legend:{ labels:{ color:'#475569', font:{size:11}, boxWidth:12, padding:12 } },
+        tooltip:{ callbacks:{ label:function(ctx){ return ' '+ctx.dataset.label+': '+fmtK(ctx.parsed.y); } } }
+      },
+      scales:{
+        x:{ grid:{color:'#f1f5f9'}, ticks:{font:{size:12}} },
+        y:{ grid:{color:'#f1f5f9'}, ticks:{callback:function(v){ return 'R$'+Math.round(v/1000)+'K'; }, font:{size:11}} }
+      }
+    }
+  });
+}
+
+function drawSaldo(data) {
+  const labels = data.map(function(d){ return selectedYear==="TODOS" ? d.mes+'/'+String(d.ano).slice(2) : d.mes; });
+  const saldos = data.map(function(d){ return d.r-d.d; });
+  chartSaldo = createOrUpdate(chartSaldo, 'chartSaldo', {
+    type:'bar',
+    data:{
+      labels:labels,
+      datasets:[{ label:'Saldo', data:saldos, backgroundColor:saldos.map(function(s){ return s>=0?'rgba(16,185,129,0.75)':'rgba(239,68,68,0.7)'; }), borderRadius:4 }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:true,
+      plugins:{ legend:{display:false}, tooltip:{ callbacks:{ label:function(ctx){ return ' Saldo: '+fmt(ctx.parsed.y); } } } },
+      scales:{
+        x:{ grid:{color:'#f1f5f9'}, ticks:{font:{size:11}, maxRotation:45} },
+        y:{ grid:{color:'#f1f5f9'}, ticks:{callback:function(v){ return 'R$'+Math.round(v/1000)+'K'; }, font:{size:11}} }
+      }
+    }
+  });
+}
+
+function drawRadar() {
+  const avgR = MESES.map(function(m){ var v=rawData.filter(function(d){ return d.mes===m; }).map(function(d){ return d.r; }); return v.length?v.reduce(function(a,b){ return a+b; },0)/v.length:0; });
+  const avgD = MESES.map(function(m){ var v=rawData.filter(function(d){ return d.mes===m; }).map(function(d){ return d.d; }); return v.length?v.reduce(function(a,b){ return a+b; },0)/v.length:0; });
+  chartRadar = createOrUpdate(chartRadar, 'chartRadar', {
+    type:'radar',
+    data:{
+      labels: MESES,
+      datasets:[
+        { label:'Receita Média', data:avgR, borderColor:'#10b981', backgroundColor:'rgba(16,185,129,0.12)', pointBackgroundColor:'#10b981', borderWidth:2 },
+        { label:'Despesa Média', data:avgD, borderColor:'#ef4444', backgroundColor:'rgba(239,68,68,0.08)', pointBackgroundColor:'#ef4444', borderWidth:2 }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:true,
+      plugins:{ legend:{ labels:{ color:'#475569', font:{size:11}, boxWidth:10, padding:10 } }, tooltip:{ callbacks:{ label:function(ctx){ return ' '+ctx.dataset.label+': '+fmtK(ctx.parsed.r); } } } },
+      scales:{ r:{ backgroundColor:'rgba(241,245,249,0.5)', grid:{color:'#e2e8f0'}, angleLines:{color:'#e2e8f0'}, pointLabels:{color:'#475569', font:{size:11}}, ticks:{display:false} } }
+    }
+  });
+}
+
+function updateTable(data) {
+  const tbody = document.getElementById('tableBody');
+  tbody.innerHTML = '';
+  let totalR=0, totalD=0;
+  data.forEach(function(d){
+    totalR+=d.r; totalD+=d.d;
+    const saldo=d.r-d.d;
+    const tr=document.createElement('tr');
+    tr.innerHTML='<td>'+d.mes+'/'+d.ano+'</td>'
+      +'<td class="td-receita">'+fmt(d.r)+'</td>'
+      +'<td class="td-despesa">'+fmt(d.d)+'</td>'
+      +'<td class="'+(saldo>=0?'td-pos':'td-neg')+'">'+fmt(saldo)+'</td>'
+      +'<td class="'+(saldo>=0?'td-pos':'td-neg')+'">'+fmtPct(saldo/d.r*100)+'</td>';
+    tbody.appendChild(tr);
+  });
+  const totalSaldo=totalR-totalD;
+  const tr=document.createElement('tr');
+  tr.style.background='#f8fafc';
+  tr.innerHTML='<td style="font-weight:700;color:#0f172a">TOTAL</td>'
+    +'<td class="td-receita" style="font-weight:700">'+fmt(totalR)+'</td>'
+    +'<td class="td-despesa" style="font-weight:700">'+fmt(totalD)+'</td>'
+    +'<td class="'+(totalSaldo>=0?'td-pos':'td-neg')+'" style="font-weight:700">'+fmt(totalSaldo)+'</td>'
+    +'<td class="'+(totalSaldo>=0?'td-pos':'td-neg')+'" style="font-weight:700">'+fmtPct(totalSaldo/totalR*100)+'</td>';
+  tbody.appendChild(tr);
+}
+
+function render() {
+  const data = getFiltered();
+  updateKPIs(data);
+  drawBarMensal(data);
+  drawSaldo(data);
+  updateTable(data);
+  document.getElementById('chart1-sub').textContent =
+    selectedYear==="TODOS" ? "Todos os meses de 2021 a 2026" : "Meses de "+selectedYear;
+  document.getElementById('table-sub').textContent =
+    selectedYear==="TODOS" ? "Todos os períodos" : "Detalhamento de "+selectedYear;
+}
+
+function buildFilters() {
+  const container = document.getElementById('yearFilters');
+  ["TODOS"].concat(YEARS).forEach(function(y){
+    const btn = document.createElement('button');
+    btn.className = 'year-btn' + (y===selectedYear?' active':'');
+    btn.textContent = y==="TODOS"?"Todos":y;
+    btn.onclick = function() {
+      selectedYear = y;
+      document.querySelectorAll('.year-btn').forEach(function(b){ b.classList.remove('active'); });
+      btn.classList.add('active');
+      render();
+    };
+    container.appendChild(btn);
+  });
+}
+
+buildFilters();
+render();
+drawAnual();
+drawRadar();
+</script>
+</body>
+</html>
